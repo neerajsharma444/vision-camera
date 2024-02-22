@@ -15,6 +15,7 @@ import {
 } from 'react-native-vision-camera';
 import Entypo from 'react-native-vector-icons/Entypo';
 import ImagePicker from 'react-native-image-crop-picker';
+import RNFS from 'react-native-fs';
 
 const CameraScreen = ({navigation}) => {
   const camera = useRef(null);
@@ -40,6 +41,7 @@ const CameraScreen = ({navigation}) => {
       requestMicrophonePermission();
     }
   }, [hasPermission, microphonePermission]);
+
   console.log('After requesting Camera Permission:', hasPermission);
   console.log('After requesting Microphone Permission:', microphonePermission);
 
@@ -57,12 +59,7 @@ const CameraScreen = ({navigation}) => {
 
   if (device == null) {
     return (
-      <Text
-        style={{
-          fontSize: 28,
-          color: 'black',
-          alignSelf: 'center',
-        }}>
+      <Text style={{fontSize: 28, color: 'black', alignSelf: 'center'}}>
         Camera not available
       </Text>
     );
@@ -99,10 +96,14 @@ const CameraScreen = ({navigation}) => {
       includeBase64: true,
     })
       .then(image => {
-        setPhoto(image);
+        setPhoto(image.path);
       })
       .catch(error => {
-        console.log('Error picking image:', error);
+        if (ImagePicker.isCancel(error)) {
+          console.log('User cancelled image selection');
+        } else {
+          console.log('Error picking image:', error);
+        }
       });
   };
 
@@ -119,18 +120,30 @@ const CameraScreen = ({navigation}) => {
     });
     console.log('Image captured:', photo);
     setPhoto(photo);
+    convertToBase64(photo);
   };
 
   const handleFlipCamera = () => {
     setCameraType(cameraType === 'back' ? 'front' : 'back');
   };
 
+  const convertToBase64 = async photo => {
+    try {
+      const base64Data = await RNFS.readFile(photo.path, 'base64');
+      console.log(photo.path, 'DATA');
+      const base64Post = `data:image/jpeg;base64,${base64Data.trim('')}`;
+      setPhoto(base64Post);
+      // console.log('photo', photo);
+      // console.log('base64', base64Post);
+    } catch (error) {
+      console.log('Error converting to base64:', error);
+    }
+  };
+
   const uploadImage = async () => {
     if (!photo) {
       return;
     }
-    const result = await fetch(`file://${photo.path}`);
-    console.log('result', photo);
     navigation.navigate('Post', {photo: photo});
   };
 
@@ -270,16 +283,11 @@ const styles = StyleSheet.create({
     padding: 10,
   },
 
-  img: {
-    height: 50,
-    width: 50,
-  },
-
   cameraTxt: {
     fontSize: 20,
     color: '#FFFFFF',
     fontWeight: 'bold',
-    textAlign: 'center',
+    alignSelf: 'flex-start',
     paddingVertical: 10,
   },
 });
